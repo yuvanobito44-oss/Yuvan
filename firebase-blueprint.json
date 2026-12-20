@@ -1,0 +1,223 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Public non-PII profile for a VIBE member",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID" },
+        "username": { "type": "string", "description": "Unique-style handle without spaces (2..30 chars)" },
+        "displayName": { "type": "string", "description": "Display name (1..50 chars)" },
+        "bio": { "type": "string", "description": "Short biography (<= 220 chars)" },
+        "avatarUrl": { "type": "string", "description": "Optional remote HTTPS URL or local media path" },
+        "avatarPreset": { "type": "string", "description": "Preset visual token fallback" },
+        "discoverable": { "type": "boolean", "description": "Whether visible in search and people discovery" },
+        "verified": { "type": "boolean", "description": "System badge flag (false on client create)" },
+        "followersCount": { "type": "integer", "description": "Denormalized follower counter" },
+        "followingCount": { "type": "integer", "description": "Denormalized following counter" },
+        "postsCount": { "type": "integer", "description": "Denormalized posts counter" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["userId", "username", "displayName", "bio", "discoverable", "verified", "followersCount", "followingCount", "postsCount", "createdAt", "updatedAt"]
+    },
+    "PrivateAccount": {
+      "title": "PrivateAccount",
+      "description": "Owner-only PII record for a user",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "email": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "createdAt", "updatedAt"]
+    },
+    "Post": {
+      "title": "Post",
+      "description": "Photo or vertical reel post published on VIBE",
+      "type": "object",
+      "properties": {
+        "authorId": { "type": "string" },
+        "authorName": { "type": "string" },
+        "authorHandle": { "type": "string" },
+        "authorAvatarUrl": { "type": "string" },
+        "authorAvatarPreset": { "type": "string" },
+        "caption": { "type": "string" },
+        "location": { "type": "string" },
+        "mediaType": { "type": "string", "enum": ["PHOTO", "REEL"] },
+        "mediaPreset": { "type": "string" },
+        "mediaUri": { "type": "string" },
+        "audioTitle": { "type": "string" },
+        "visibility": { "type": "string", "enum": ["public"] },
+        "likesCount": { "type": "integer" },
+        "commentsCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["authorId", "authorName", "authorHandle", "caption", "mediaType", "visibility", "likesCount", "commentsCount", "createdAt", "updatedAt"]
+    },
+    "PostLike": {
+      "title": "PostLike",
+      "description": "Per-user like marker inside a post",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "createdAt"]
+    },
+    "Comment": {
+      "title": "Comment",
+      "description": "Public comment on a post",
+      "type": "object",
+      "properties": {
+        "postId": { "type": "string" },
+        "authorId": { "type": "string" },
+        "authorName": { "type": "string" },
+        "authorHandle": { "type": "string" },
+        "authorAvatarPreset": { "type": "string" },
+        "text": { "type": "string" },
+        "visibility": { "type": "string", "enum": ["public"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["postId", "authorId", "authorName", "authorHandle", "text", "visibility", "createdAt"]
+    },
+    "Story": {
+      "title": "Story",
+      "description": "Ephemeral 24h story card",
+      "type": "object",
+      "properties": {
+        "authorId": { "type": "string" },
+        "authorName": { "type": "string" },
+        "authorHandle": { "type": "string" },
+        "authorAvatarPreset": { "type": "string" },
+        "mediaPreset": { "type": "string" },
+        "mediaUri": { "type": "string" },
+        "caption": { "type": "string" },
+        "visibility": { "type": "string", "enum": ["public"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["authorId", "authorName", "authorHandle", "caption", "visibility", "createdAt"]
+    },
+    "Follow": {
+      "title": "Follow",
+      "description": "User following relation stored under follower",
+      "type": "object",
+      "properties": {
+        "followerId": { "type": "string" },
+        "targetUserId": { "type": "string" },
+        "targetHandle": { "type": "string" },
+        "targetName": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["followerId", "targetUserId", "createdAt"]
+    },
+    "SavedPost": {
+      "title": "SavedPost",
+      "description": "User bookmarked post reference",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "postId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "postId", "createdAt"]
+    },
+    "Conversation": {
+      "title": "Conversation",
+      "description": "Direct messaging thread between two users",
+      "type": "object",
+      "properties": {
+        "participantIds": { "type": "array" },
+        "participantNames": { "type": "object" },
+        "participantHandles": { "type": "object" },
+        "lastMessage": { "type": "string" },
+        "lastSenderId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["participantIds", "lastMessage", "lastSenderId", "createdAt", "updatedAt"]
+    },
+    "Message": {
+      "title": "Message",
+      "description": "Single direct message in a conversation",
+      "type": "object",
+      "properties": {
+        "participantIds": { "type": "array" },
+        "senderId": { "type": "string" },
+        "text": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["participantIds", "senderId", "text", "createdAt"]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "Recipient activity inbox item",
+      "type": "object",
+      "properties": {
+        "recipientId": { "type": "string" },
+        "actorId": { "type": "string" },
+        "actorName": { "type": "string" },
+        "actorHandle": { "type": "string" },
+        "type": { "type": "string", "enum": ["LIKE", "COMMENT", "FOLLOW", "MESSAGE"] },
+        "summary": { "type": "string" },
+        "targetId": { "type": "string" },
+        "read": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["recipientId", "actorId", "actorName", "actorHandle", "type", "summary", "read", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "UserProfile" },
+      "description": "Public non-PII profile documents"
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "PrivateAccount" },
+      "description": "Private PII documents owned exclusively by userId"
+    },
+    "/users/{userId}/following/{targetUid}": {
+      "schema": { "$ref": "Follow" },
+      "description": "Users followed by userId"
+    },
+    "/users/{userId}/saved/{postId}": {
+      "schema": { "$ref": "SavedPost" },
+      "description": "Posts bookmarked by userId"
+    },
+    "/users/{userId}/liked/{postId}": {
+      "schema": { "$ref": "SavedPost" },
+      "description": "Posts liked by userId for single-listener state"
+    },
+    "/users/{userId}/notifications/{notifId}": {
+      "schema": { "$ref": "Notification" },
+      "description": "Activity notifications for userId"
+    },
+    "/posts/{postId}": {
+      "schema": { "$ref": "Post" },
+      "description": "Public photo and reel posts"
+    },
+    "/posts/{postId}/likes/{likeUserId}": {
+      "schema": { "$ref": "PostLike" },
+      "description": "Like records per user on a post"
+    },
+    "/posts/{postId}/comments/{commentId}": {
+      "schema": { "$ref": "Comment" },
+      "description": "Comments on a post"
+    },
+    "/stories/{storyId}": {
+      "schema": { "$ref": "Story" },
+      "description": "Public story cards"
+    },
+    "/conversations/{convId}": {
+      "schema": { "$ref": "Conversation" },
+      "description": "Direct messaging threads scoped to participantIds"
+    },
+    "/conversations/{convId}/messages/{messageId}": {
+      "schema": { "$ref": "Message" },
+      "description": "Messages scoped to denormalized participantIds"
+    }
+  }
+}
