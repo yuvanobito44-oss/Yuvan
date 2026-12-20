@@ -1,0 +1,139 @@
+name: Build Debug APK & Release
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: write
+
+concurrency:
+  group: vibe-debug-apk-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK 37 packages
+        run: |
+          yes | sdkmanager --licenses > /dev/null || true
+          sdkmanager "platforms;android-37.0" "build-tools;37.0.0"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Prepare debug keystore
+        env:
+          DEBUG_KEYSTORE_BASE64: ${{ secrets.DEBUG_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "${DEBUG_KEYSTORE_BASE64:-}" ]; then
+            echo "$DEBUG_KEYSTORE_BASE64" | base64 --decode > debug.keystore
+          elif [ ! -f debug.keystore ]; then
+            keytool -genkeypair \
+              -keystore debug.keystore \
+              -storepass android \
+              -alias androiddebugkey \
+              -keypass android \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US"
+          fi
+
+      - name: Make Gradle wrapper executable
+        run: chmod +x gradlew
+
+      - name: Build debug APK
+        run: ./gradlew :app:assembleDebug --no-daemon --stacktrace
+
+      - name: Prepare release APK asset
+        run: |
+          SOURCE_APK="app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$SOURCE_APK"
+
+          VERSION_NAME="$(grep -m1 'versionName' app/build.gradle.kts | sed -E 's/.*"([^"]+)".*/\1/' || true)"
+          if [ -z "$VERSION_NAME" ]; then
+            VERSION_NAME="1.0"
+          fi
+
+          ASSET_NAME="VIBE-debug-v${VERSION_NAME}-build${GITHUB_RUN_NUMBER}.apk"
+          ASSET_PATH="release-assets/${ASSET_NAME}"
+          RELEASE_TAG="v${VERSION_NAME}-debug.${GITHUB_RUN_NUMBER}"
+
+          mkdir -p release-assets
+          cp "$SOURCE_APK" "$ASSET_PATH"
+          test -s "$ASSET_PATH"
+
+          echo "VERSION_NAME=${VERSION_NAME}" >> "$GITHUB_ENV"
+          echo "ASSET_NAME=${ASSET_NAME}" >> "$GITHUB_ENV"
+          echo "ASSET_PATH=${ASSET_PATH}" >> "$GITHUB_ENV"
+          echo "RELEASE_TAG=${RELEASE_TAG}" >> "$GITHUB_ENV"
+          ls -lh "$ASSET_PATH"
+
+      # Uploaded BEFORE the GitHub Release step so that even if creating or
+      # publishing the release fails, this artifact remains downloadable from
+      # the workflow run page for 30 days.
+      - name: Upload APK as Actions artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: VIBE-debug-apk-build${{ github.run_number }}
+          path: ${{ env.ASSET_PATH }}
+          if-no-files-found: error
+          retention-days: 30
+
+      # Creates a draft release first with the APK attached, verifies the APK
+      # asset exists, and only then publishes it as Latest. If this step fails,
+      # the previous Latest release stays intact and the Actions artifact above
+      # remains available.
+      - name: Publish GitHub Release with APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          NOTES_FILE="$(mktemp)"
+          cat <<EOF > "$NOTES_FILE"
+          Automated debug APK build for **VIBE**.
+
+          - **Version:** \`v${VERSION_NAME}\`
+          - **Build:** \`#${GITHUB_RUN_NUMBER}\`
+          - **Commit:** \`${GITHUB_SHA}\`
+          - **Asset:** \`${ASSET_NAME}\`
+
+          ### Install on Android
+          1. Tap \`${ASSET_NAME}\` below under **Assets** to download it.
+          2. Open the file from **Downloads** and allow **Install unknown apps** if prompted.
+          3. Tap **Install**.
+
+          > Note: If \`DEBUG_KEYSTORE_BASE64\` is not configured in repository secrets, this APK uses a newly generated debug keystore. Register its SHA-1/SHA-256 in Firebase Console to enable Google Sign-In.
+          EOF
+
+          gh release create "$RELEASE_TAG" "$ASSET_PATH" \
+            --draft \
+            --target "$GITHUB_SHA" \
+            --title "VIBE Debug v${VERSION_NAME} (Build #${GITHUB_RUN_NUMBER})" \
+            --notes-file "$NOTES_FILE"
+
+          ASSET_COUNT="$(gh release view "$RELEASE_TAG" --json assets --jq "[.assets[] | select(.name == \"${ASSET_NAME}\" and .size > 0)] | length")"
+          if [ "$ASSET_COUNT" -lt 1 ]; then
+            echo "ERROR: Verified APK asset ${ASSET_NAME} was not found on draft release ${RELEASE_TAG}."
+            exit 1
+          fi
+
+          gh release edit "$RELEASE_TAG" --draft=false --latest
+          rm -f "$NOTES_FILE"
